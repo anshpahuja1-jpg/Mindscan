@@ -1,0 +1,92 @@
+import pandas as pd
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.preprocessing import LabelEncoder
+from sklearn.metrics import classification_report, confusion_matrix, accuracy_score
+import joblib
+
+# Load data
+df = pd.read_csv("dataset/survey.csv")
+
+# Drop columns that are unusable: Timestamp (irrelevant to prediction),
+# comments (87% missing, free text), state (41% missing, only applies to US)
+df = df.drop(columns=['Timestamp', 'comments', 'state'])
+
+# Clean Age: real survey had junk values like -1726 and 100 billion.
+# Keep only realistic human ages.
+df = df[(df['Age'] >= 18) & (df['Age'] <= 100)]
+
+# Clean Gender: consolidate ~40 free-text spellings into 3 categories
+def clean_gender(g):
+    g = str(g).strip().lower()
+    male_terms = ['male', 'm', 'man', 'cis male', 'cis man', 'malr', 'mail', 'maile', 'make']
+    female_terms = ['female', 'f', 'woman', 'cis female', 'femake', 'femail']
+    if g in male_terms:
+        return 'Male'
+    elif g in female_terms:
+        return 'Female'
+    else:
+        return 'Other'
+
+df['Gender'] = df['Gender'].apply(clean_gender)
+
+# Handle missing values
+# self_employed: only 18 missing, fill with most common answer
+df['self_employed'] = df['self_employed'].fillna(df['self_employed'].mode()[0])
+
+# work_interfere: 264 missing, likely means "not applicable" not truly unknown
+df['work_interfere'] = df['work_interfere'].fillna('Don\'t know')
+
+# Encode all categorical (text) columns into numbers so the model can use them
+label_encoders = {}
+categorical_cols = df.select_dtypes(include='object').columns.tolist()
+categorical_cols.remove('treatment')  # target column handled separately
+
+for col in categorical_cols:
+    le = LabelEncoder()
+    df[col] = le.fit_transform(df[col])
+    label_encoders[col] = le  # save encoder so app.py can use same mapping later
+
+# Encode target: Yes -> 1, No -> 0
+df['treatment'] = df['treatment'].map({'Yes': 1, 'No': 0})
+
+# Split features and target
+X = df.drop(columns=['treatment'])
+y = df['treatment']
+
+# Split into train/test — 80/20, stratified so both sets keep the same Yes/No balance
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# Train Random Forest
+model = RandomForestClassifier(n_estimators=200, random_state=42)
+model.fit(X_train, y_train)
+
+# Cross-validation: trains/tests on 5 different splits, so accuracy isn't a fluke of one split
+cv_scores = cross_val_score(model, X, y, cv=5)
+print("Cross-validation scores:", cv_scores)
+print("Mean CV accuracy:", cv_scores.mean())
+
+# Evaluate on held-out test set
+y_pred = model.predict(X_test)
+print("\nTest set accuracy:", accuracy_score(y_test, y_pred))
+print("\nClassification report:\n", classification_report(y_test, y_pred))
+print("\nConfusion matrix:\n", confusion_matrix(y_test, y_pred))
+importances = pd.Series(model.feature_importances_, index=X.columns).sort_values(ascending=False)
+print(importances.head(10))
+# Test how much the model actually depends on work_interfere
+# by training an identical model without it and comparing accuracy
+X_no_leak = X.drop(columns=['work_interfere'])
+X_train2, X_test2, y_train2, y_test2 = train_test_split(
+    X_no_leak, y, test_size=0.2, random_state=42, stratify=y
+)
+model2 = RandomForestClassifier(n_estimators=200, random_state=42)
+model2.fit(X_train2, y_train2)
+y_pred2 = model2.predict(X_test2)
+print("\nAccuracy WITHOUT work_interfere:", accuracy_score(y_test2, y_pred2))
+print("Accuracy WITH work_interfere (original):", accuracy_score(y_test, y_pred))
+# Save model and encoders for the Flask app to use later
+joblib.dump(model, 'model.joblib')
+joblib.dump(label_encoders, 'encoders.joblib')
+print("\nModel and encoders saved.")

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>MindScan</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 640px;
+            margin: 40px auto;
+            padding: 0 20px;
+            background: #f7f8fa;
+            color: #222;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+
+        p.subtitle {
+            color: #666;
+            margin-top: 0;
+            margin-bottom: 24px;
+        }
+
+        .field {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 4px;
+            font-size: 14px;
+        }
+
+        select,
+        input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            font-size: 14px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        button {
+            margin-top: 12px;
+            padding: 10px 20px;
+            font-size: 15px;
+            background: #2b6cb0;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #245a92;
+        }
+
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .disclaimer {
+            font-size: 12px;
+            color: #888;
+            margin-top: 24px;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>MindScan</h1>
+    <p class="subtitle">Workplace mental health treatment-likelihood estimator</p>
+    <div class="card">
+        {% block content %}{% endblock %}
+    </div>
+    <p class="disclaimer">
+        This tool is a machine learning demonstration built on public survey data (OSMI). It does not diagnose,
+        screen, or provide medical advice, and its output should not be treated as a clinical assessment.
+        If you are concerned about your mental health, please speak with a qualified professional.
+    </p>
+</body>
+
+</html>
